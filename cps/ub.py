@@ -585,6 +585,16 @@ class Bookmark(Base):
     bookmark_key = Column(String)
 
 
+class FavoriteBook(Base):
+    """A per-user star, deliberately independent of Calibre metadata."""
+    __tablename__ = 'favorite_book'
+    __table_args__ = (UniqueConstraint('user_id', 'book_id', name='uq_favorite_book'),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('user.id'), nullable=False)
+    book_id = Column(Integer, nullable=False)
+
+
 # Baseclass representing books that are archived on the user's Kobo device.
 class ArchivedBook(Base):
     __tablename__ = 'archived_book'

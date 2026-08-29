@@ -215,6 +215,36 @@ def toggle_archived(book_id):
     return ""
 
 
+@web.route("/ajax/favorites", methods=['GET'])
+@user_login_required
+def get_favorites():
+    """Return the calling user's starred Calibre book IDs."""
+    favorites = ub.session.query(ub.FavoriteBook.book_id).filter(
+        ub.FavoriteBook.user_id == int(current_user.id)).all()
+    return jsonify({"book_ids": [book_id for (book_id,) in favorites]})
+
+
+@web.route("/ajax/favorite/<int:book_id>", methods=['POST'])
+@user_login_required
+def set_favorite(book_id):
+    """Idempotently set a star; unlike a toggle this is safe for API clients."""
+    raw_favorite = request.form.get("favorite")
+    if raw_favorite not in {"true", "false"}:
+        return jsonify({"error": "favorite must be true or false"}), 400
+    wanted = raw_favorite == "true"
+    query = ub.session.query(ub.FavoriteBook).filter(
+        and_(ub.FavoriteBook.user_id == int(current_user.id),
+             ub.FavoriteBook.book_id == book_id))
+    favorite = query.first()
+    if wanted and favorite is None:
+        ub.session.add(ub.FavoriteBook(user_id=int(current_user.id), book_id=book_id))
+        ub.session_commit("Book {} favorited".format(book_id))
+    elif not wanted and favorite is not None:
+        ub.session.delete(favorite)
+        ub.session_commit("Book {} unfavorited".format(book_id))
+    return jsonify({"book_id": book_id, "favorited": wanted})
+
+
 @web.route("/ajax/view", methods=["POST"])
 @login_required_if_no_ano
 def update_view():
